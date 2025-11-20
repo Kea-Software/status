@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kea Software Server Status</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Inter', Arial, sans-serif;
+      background: #f8fafc;
+      color: #111827;
+    }
+    .container {
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+    h1 {
+      text-align: center;
+      font-size: 28px;
+      margin-bottom: 10px;
+    }
+    .sub {
+      text-align: center;
+      color: #6b7280;
+      margin-bottom: 30px;
+    }
+    .summary {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 30px;
+      gap: 8px;
+    }
+    .status-box {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+      padding: 20px;
+      margin-bottom: 20px;
+      transition: transform 0.2s;
+    }
+    .status-box:hover { transform: translateY(-2px); }
+    .endpoint {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .endpoint:last-child { border-bottom: none; }
+    .url {
+      font-family: monospace;
+      color: #2563eb;
+      word-break: break-all;
+    }
+    .badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .green { color: #16a34a; }
+    .yellow { color: #f59e0b; }
+    .red { color: #ef4444; }
+    .circle {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .circle.green { background: #16a34a; }
+    .circle.yellow { background: #f59e0b; }
+    .circle.red { background: #ef4444; }
+    button {
+      display: block;
+      margin: 20px auto;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button:hover { opacity: 0.9; }
+    footer {
+      text-align: center;
+      color: #6b7280;
+      font-size: 13px;
+      margin-top: 40px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Kea Software Server Status</h1>
+    <div class="sub">Check if any of our key services are down</div>
+
+    <div class="summary" id="summary">Checking...</div>
+
+    <div class="status-box" id="statusContainer"></div>
+
+    <button id="refreshBtn">Refresh</button>
+
+    <footer>&copy; 2025 Kea Software</footer>
+  </div>
+
+  <script>
+    const endpoints = [
+      { name: 'Planner Servers', url: 'https://classhub-server.freeddns.org/api/stable-v0.4/metadata' },
+      { name: 'Planner Web', url: 'https://kea-software.github.io/planner/' },
+      { name: 'ToolTime', url: 'https://kea-software.github.io/ToolTime/' },
+      { name: 'LessonGear', url: 'https://lesson-gear.github.io/' },
+    ];
+
+    const summaryEl = document.getElementById('summary');
+    const containerEl = document.getElementById('statusContainer');
+    const refreshBtn = document.getElementById('refreshBtn');
+
+    function renderPlaceholders() {
+      containerEl.innerHTML = '';
+      for (const ep of endpoints) {
+        const div = document.createElement('div');
+        div.className = 'endpoint';
+        div.innerHTML = `<span class='url'>${ep.name}</span><span id='badge-${btoa(ep.url)}' class='badge yellow'><span class='circle yellow'></span> Checking…</span>`;
+        containerEl.appendChild(div);
+      }
+    }
+
+    async function checkEndpoint(ep) {
+      const badgeEl = document.getElementById('badge-' + btoa(ep.url));
+      badgeEl.innerHTML = `<span class='circle yellow'></span> Checking…`;
+      badgeEl.className = 'badge yellow';
+
+      try {
+        const res = await fetch(ep.url, { method: 'GET', cache: 'no-store' });
+        if (res.ok) {
+          badgeEl.innerHTML = `<span class='circle green'></span> Up`;
+          badgeEl.className = 'badge green';
+          return true;
+        }else {
+          badgeEl.innerHTML = `<span class='circle red'></span> Down`;
+          badgeEl.className = 'badge red';
+          return false;
+        }
+      } catch (e) {
+        badgeEl.innerHTML = `<span class='circle red'></span> Down`;
+        badgeEl.className = 'badge red';
+        return false;
+      }
+    }
+
+    async function checkAll() {
+      renderPlaceholders();
+      summaryEl.textContent = 'Checking...';
+      const results = [];
+      for (const ep of endpoints) {
+        const ok = await checkEndpoint(ep);
+        results.push(ok);
+      }
+      const allUp = results.every(r => r);
+      const someUp = results.some(r => r);
+      if (allUp) summaryEl.innerHTML = '<span class="green"><svg class="circle green"></svg> All functional</span>';
+      else if (someUp) summaryEl.innerHTML = '<span class="yellow"><svg class="circle yellow"></svg> Some down</span>';
+      else summaryEl.innerHTML = '<span class="red"><svg class="circle red"></svg> All down</span>';
+    }
+
+    refreshBtn.addEventListener('click', checkAll);
+
+    checkAll();
+  </script>
+</body>
+</html>
